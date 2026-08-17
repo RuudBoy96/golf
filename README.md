@@ -10,24 +10,46 @@ To inspect the files, either:
 
 ## Find the game code on the PC
 
-1. Open File Explorer.
-2. Go to `C:\Users\Karen\Downloads\PGA 2004`.
-3. Look for `.txt`, `.nfo`, `readme`, or files named like `serial` / `cdkey`.
-4. Or run this in **PowerShell on that PC**:
+The CD key is often **not** in the Downloads folder. EA asked for it during install and then stored it in the Windows registry. The printed copy is on the **CD case / manual**.
+
+### Fastest check (paste into PowerShell on Karen’s PC)
+
+Press Start, type `powershell`, open **Windows PowerShell**, paste this whole block, press Enter:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\find-pga-game-code.ps1
+$folder = 'C:\Users\Karen\Downloads\PGA 2004'
+Write-Host '--- registry ---'
+Get-ChildItem HKLM:\SOFTWARE, HKLM:\SOFTWARE\WOW6432Node, HKCU:\SOFTWARE -Recurse -ErrorAction SilentlyContinue |
+  Where-Object { $_.PSChildName -eq 'ergc' } |
+  ForEach-Object {
+    $v = (Get-Item $_.PSPath).GetValue('')
+    Write-Host $_.Name
+    Write-Host $v
+  }
+Write-Host '--- folder files ---'
+Get-ChildItem -LiteralPath $folder -Recurse -ErrorAction SilentlyContinue |
+  Select-Object FullName, Length |
+  Format-Table -AutoSize
+Write-Host '--- text that looks like a key ---'
+Get-ChildItem -LiteralPath $folder -Recurse -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.Extension -match '\.(txt|nfo|ini|cfg|html|htm)$' } |
+  ForEach-Object {
+    Select-String -LiteralPath $_.FullName -Pattern 'serial|cd.?key|[A-Z0-9]{4}(-[A-Z0-9]{4}){4}' |
+      ForEach-Object { $_.Line }
+  }
 ```
 
-If you copied this repo somewhere else, still point the script at Karen’s folder (that path is already the default).
+If a registry value looks like `ABCD1234EFGH5678IJKL`, add dashes: `ABCD-1234-EFGH-5678-IJKL`.
 
-Typical CD-key shape for this era: groups of letters/numbers separated by dashes, such as `XXXX-XXXX-XXXX-XXXX-XXXX`.
+Or run `scripts/find-pga-game-code.ps1` from this repo (same searches, plus zip files).
 
-Also check:
+### If that still finds nothing
 
-- The original disc sleeve / jewel case
-- An EA or retailer purchase email
-- A `serial.txt` / `readme.txt` next to `setup.exe`
+- Back of the original **CD sleeve or manual**
+- Purchase email from EA / Amazon / a key shop
+- Another PC that already had the game installed (the registry search works there)
+
+Typical key shape: `XXXX-XXXX-XXXX-XXXX-XXXX` (five groups of four).
 
 ## Install on the PC (game you already have)
 
